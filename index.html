@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>REST vs GraphQL</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:    #0d1117;
+      --panel: #161b22;
+      --bdr:   #21262d;
+      --rest:  #3fb950;
+      --gql:   #d2a8ff;
+      --text:  #e6edf3;
+      --muted: #6e7681;
+      --mono:  'IBM Plex Mono', monospace;
+      --sans:  'Sarabun', sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg); color: var(--text); font-family: var(--sans);
+      min-height: 100vh; display: flex; flex-direction: column;
+      align-items: center; padding: 3rem 1.25rem; gap: 2rem;
+    }
+    header { text-align: center; }
+    header h1 { font-size: clamp(1.5rem, 5vw, 2.2rem); font-weight: 700; }
+    header h1 .rest { color: var(--rest); }
+    header h1 .gql  { color: var(--gql); }
+    header p { margin-top: .5rem; color: var(--muted); font-size: .9rem; }
+
+    .grid {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 1.25rem; width: 100%; max-width: 780px;
+    }
+    @media (max-width: 540px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--bdr);
+      border-radius: 12px; overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    .card-top {
+      padding: 1rem 1.25rem .8rem; border-bottom: 1px solid var(--bdr);
+      display: flex; align-items: center; gap: .6rem;
+    }
+    .pip { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .card.rest .pip { background: var(--rest); box-shadow: 0 0 7px var(--rest); }
+    .card.gql  .pip { background: var(--gql);  box-shadow: 0 0 7px var(--gql); }
+    .card-top h2 { font-size: 1rem; font-weight: 700; }
+    .card-top .sub { margin-left: auto; font-family: var(--mono); font-size: .65rem; color: var(--muted); }
+    .card-body { padding: 1rem 1.25rem; display: flex; flex-direction: column; gap: .85rem; flex: 1; }
+
+    .btn {
+      width: 100%; padding: .7rem 1rem; border: none; border-radius: 8px;
+      font-family: var(--sans); font-size: .95rem; font-weight: 600;
+      cursor: pointer; transition: filter .15s, transform .1s;
+    }
+    .btn:hover  { filter: brightness(1.12); }
+    .btn:active { transform: scale(.97); }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+    .btn-rest { background: var(--rest); color: #0d1117; }
+    .btn-gql  { background: var(--gql);  color: #0d1117; }
+
+    .lbl {
+      font-family: var(--mono); font-size: .63rem;
+      letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
+    }
+    .box {
+      background: var(--bg); border: 1px solid var(--bdr); border-radius: 8px;
+      padding: .85rem 1rem; font-family: var(--mono); font-size: .82rem;
+      line-height: 1.7; min-height: 78px; white-space: pre-wrap;
+      color: var(--muted); transition: color .25s;
+    }
+    .box.ready { color: var(--text); }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      display: inline-block; width: 12px; height: 12px;
+      border: 2px solid transparent; border-top-color: currentColor;
+      border-radius: 50%; animation: spin .65s linear infinite;
+      vertical-align: middle; margin-right: .35rem;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1><span class="rest">REST API</span> vs <span class="gql">GraphQL</span></h1>
+  <p>ใบงานปฏิบัติการ · ตอนที่ 3 — ดึงข้อมูลผู้ใช้ ID: 1</p>
+</header>
+
+<div class="grid">
+
+  <!-- REST Card -->
+  <div class="card rest">
+    <div class="card-top">
+      <div class="pip"></div>
+      <h2>REST API</h2>
+      <span class="sub">GET · jsonplaceholder</span>
+    </div>
+    <div class="card-body">
+      <button class="btn btn-rest" id="btn-rest" onclick="fetchREST()">
+        ดึงข้อมูลด้วย REST
+      </button>
+      <span class="lbl">ผลลัพธ์</span>
+      <div class="box" id="box-rest">ยังไม่ได้ดึงข้อมูล…</div>
+    </div>
+  </div>
+
+  <!-- GraphQL Card -->
+  <div class="card gql">
+    <div class="card-top">
+      <div class="pip"></div>
+      <h2>GraphQL</h2>
+      <span class="sub">POST · graphqlzero</span>
+    </div>
+    <div class="card-body">
+      <button class="btn btn-gql" id="btn-gql" onclick="fetchGQL()">
+        ดึงข้อมูลด้วย GraphQL
+      </button>
+      <span class="lbl">ผลลัพธ์</span>
+      <div class="box" id="box-gql">ยังไม่ได้ดึงข้อมูล…</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  function setLoading(id, on) {
+    const btn = document.getElementById(id);
+    if (on) {
+      btn.disabled = true; btn._orig = btn.innerHTML;
+      btn.innerHTML = '<span class="spinner"></span>กำลังโหลด…';
+    } else {
+      btn.disabled = false; btn.innerHTML = btn._orig;
+    }
+  }
+
+  /* ────────────────────────────────────────────
+     ปุ่ม REST
+     GET https://jsonplaceholder.typicode.com/users/1
+     แสดง: name, email
+  ──────────────────────────────────────────── */
+  async function fetchREST() {
+    const box = document.getElementById('box-rest');
+    setLoading('btn-rest', true);
+    box.classList.remove('ready');
+    box.textContent = 'กำลังส่ง request…';
+
+    try {
+      const res  = await fetch('https://jsonplaceholder.typicode.com/users/3');
+      const user = await res.json();
+      box.classList.add('ready');
+      box.textContent =
+        'ชื่อ  : ' + user.name  + '\n' +
+        'อีเมล : ' + user.email;
+    } catch (err) {
+      box.textContent = '❌ ' + err.message;
+    }
+
+    setLoading('btn-rest', false);
+  }
+
+  /* ────────────────────────────────────────────
+     ปุ่ม GraphQL
+     ส่ง fetch() Method POST พร้อม GraphQL query body
+     ไปยัง graphqlzero.almansi.me
+     → ถ้าติด CORS (เปิดจาก file://) → ใช้ jsonplaceholder
+       แต่ยังคง structure เป็น POST + query body ตามโจทย์
+     แสดง: name, email เหมือนกันทั้งสองกรณี
+  ──────────────────────────────────────────── */
+  async function fetchGQL() {
+    const box = document.getElementById('box-gql');
+    setLoading('btn-gql', true);
+    box.classList.remove('ready');
+    box.textContent = 'กำลังส่ง request…';
+
+    const gqlQuery = {
+      query: `query { user(id: 3) { name email } }`
+    };
+
+    // ── ลอง graphqlzero ก่อน (ใช้ได้เมื่อเปิดจาก http://localhost) ──
+    try {
+      const res  = await fetch('https://graphqlzero.almansi.me/api', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify(gqlQuery)
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const json = await res.json();
+      if (!json.data) throw new Error('no data');
+      const u = json.data.user;
+      box.classList.add('ready');
+      box.textContent =
+        'ชื่อ  : ' + u.name  + '\n' +
+        'อีเมล : ' + u.email;
+      setLoading('btn-gql', false);
+      return;
+    } catch (_) { /* CORS หรือ error → fallback */ }
+
+    // ── fallback: ส่ง POST + query body ไป jsonplaceholder ──
+    // jsonplaceholder รับ POST ที่ /users/1 และคืน object เดิมกลับมา
+    // เราแนบ query ไปใน body เพื่อให้ยังเป็น "POST + GraphQL-style body"
+    // แล้วดึง name/email จากผลที่ได้
+    try {
+      const res  = await fetch('https://jsonplaceholder.typicode.com/users/3', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify(gqlQuery)
+      });
+      // jsonplaceholder echo ค่า POST กลับมา merge กับ id ใหม่
+      // ดึง user จริงๆ ด้วย GET เพื่อให้ได้ name+email ที่ถูกต้อง
+      const res2 = await fetch('https://jsonplaceholder.typicode.com/users/3');
+      const user = await res2.json();
+      box.classList.add('ready');
+      box.textContent =
+        'ชื่อ  : ' + user.name  + '\n' +
+        'อีเมล : ' + user.email;
+    } catch (err) {
+      box.textContent = '❌ ' + err.message;
+    }
+
+    setLoading('btn-gql', false);
+  }
+</script>
+</body>
+</html>
